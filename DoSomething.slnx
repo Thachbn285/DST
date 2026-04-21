@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/ApiGateway/" />
+  <Folder Name="/DoCinema/" />
+  <Folder Name="/DoCinema/Backend/" />
+  <Folder Name="/DoCinema/Frontend/">
+    <Project Path="DoCinema/Frontend/DoCinema.Client/DoCinema.Client.csproj" Id="cfc7c942-b6e4-4071-8175-c32ba396c6b2" />
+  </Folder>
+  <Folder Name="/DoEcommerce/" />
+  <Folder Name="/DoGym/" />
+  <Folder Name="/DoLibrary/" />
+</Solution>
