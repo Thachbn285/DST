@@ -1,0 +1,6 @@
+@DoHospital.API_HostAddress = http://localhost:5003
+
+GET {{DoHospital.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

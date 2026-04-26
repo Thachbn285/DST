@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="DoLibrary.API/DoLibrary.API.csproj" />
+  <Project Path="DoLibrary.Application/DoLibrary.Application.csproj" />
+  <Project Path="DoLibrary.Domain/DoLibrary.Domain.csproj" />
+  <Project Path="DoLibrary.Infrastructure/DoLibrary.Infrastructure.csproj" />
+</Solution>

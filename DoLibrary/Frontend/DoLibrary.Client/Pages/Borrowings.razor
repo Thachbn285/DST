@@ -1,0 +1,388 @@
+@page "/borrowings"
+@inject HttpClient Http
+
+<PageTitle>Borrowings - DoLibrary</PageTitle>
+
+<h1>Borrowings Management</h1>
+
+<div class="mb-3">
+    <button class="btn btn-primary" @onclick="() => ShowBorrowModal = true">
+        <span class="oi oi-plus" aria-hidden="true"></span> New Borrowing
+    </button>
+</div>
+
+<div class="row mb-3">
+    <div class="col-md-3">
+        <select class="form-control" @bind="FilterStatus">
+            <option value="all">All Borrowings</option>
+            <option value="active">Active</option>
+            <option value="overdue">Overdue</option>
+            <option value="returned">Returned</option>
+        </select>
+    </div>
+    <div class="col-md-6">
+        <select class="form-control" @bind="SelectedMember">
+            <option value="">All Members</option>
+            @if (members != null)
+            {
+                @foreach (var member in members)
+                {
+                    <option value="@member.Id">@member.FirstName @member.LastName</option>
+                }
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <button class="btn btn-secondary" @onclick="LoadBorrowings">
+            <span class="oi oi-magnifying-glass" aria-hidden="true"></span> Filter
+        </button>
+    </div>
+</div>
+
+@if (borrowings == null)
+{
+    <p><em>Loading...</em></p>
+}
+else if (!borrowings.Any())
+{
+    <p>No borrowings found.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Book</th>
+                <th>Member</th>
+                <th>Borrow Date</th>
+                <th>Due Date</th>
+                <th>Return Date</th>
+                <th>Status</th>
+                <th>Late Fee</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var borrowing in borrowings)
+            {
+                <tr>
+                    <td>@borrowing.Book?.Title</td>
+                    <td>@borrowing.Member?.FirstName @borrowing.Member?.LastName</td>
+                    <td>@borrowing.BorrowDate.ToShortDateString()</td>
+                    <td>@borrowing.DueDate.ToShortDateString()</td>
+                    <td>
+                        @if (borrowing.ReturnDate.HasValue)
+                        {
+                            @borrowing.ReturnDate.Value.ToShortDateString()
+                        }
+                        else
+                        {
+                            <span class="text-muted">Not returned</span>
+                        }
+                    </td>
+                    <td>
+                        <span class="badge @GetStatusBadgeClass(borrowing)">
+                            @GetStatusText(borrowing)
+                        </span>
+                    </td>
+                    <td>
+                        @if (borrowing.LateFee > 0)
+                        {
+                            <span class="text-danger">$@borrowing.LateFee</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">$0.00</span>
+                        }
+                    </td>
+                    <td>
+                        @if (!borrowing.IsReturned)
+                        {
+                            <button class="btn btn-sm btn-success" @onclick="() => ReturnBook(borrowing)">
+                                <span class="oi oi-check" aria-hidden="true"></span> Return
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<!-- New Borrowing Modal -->
+@if (ShowBorrowModal)
+{
+    <div class="modal d-block" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">New Borrowing</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="@NewBorrowing" OnValidSubmit="CreateBorrowing">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Book</label>
+                            <InputSelect class="form-control" @bind-Value="NewBorrowing.BookId">
+                                <option value="">Select Book</option>
+                                @if (availableBooks != null)
+                                {
+                                    @foreach (var book in availableBooks)
+                                    {
+                                        <option value="@book.Id">@book.Title (@book.Author)</option>
+                                    }
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="@(() => NewBorrowing.BookId)" />
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Member</label>
+                            <InputSelect class="form-control" @bind-Value="NewBorrowing.MemberId">
+                                <option value="">Select Member</option>
+                                @if (activeMembers != null)
+                                {
+                                    @foreach (var member in activeMembers)
+                                    {
+                                        <option value="@member.Id">@member.FirstName @member.LastName</option>
+                                    }
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="@(() => NewBorrowing.MemberId)" />
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Due Date</label>
+                            <InputDate class="form-control" @bind-Value="NewBorrowing.DueDate" />
+                            <ValidationMessage For="@(() => NewBorrowing.DueDate)" />
+                        </div>
+                        
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Borrow Book</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Return Book Modal -->
+@if (ShowReturnModal)
+{
+    <div class="modal d-block" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Return Book</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="@ReturnBook" OnValidSubmit="ProcessReturn">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Return Date</label>
+                            <InputDate class="form-control" @bind-Value="ReturnBook.ReturnDate" />
+                            <ValidationMessage For="@(() => ReturnBook.ReturnDate)" />
+                        </div>
+                        
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Return Book</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<BorrowingDto>? borrowings;
+    private List<BookDto>? availableBooks;
+    private List<MemberDto>? members;
+    private List<MemberDto>? activeMembers;
+    private BorrowingDto CurrentBorrowing = new();
+    private NewBorrowingDto NewBorrowing = new();
+    private ReturnBookDto ReturnBook = new();
+    private bool ShowBorrowModal = false;
+    private bool ShowReturnModal = false;
+    private string FilterStatus = "all";
+    private string SelectedMember = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        await Task.WhenAll(
+            LoadBorrowings(),
+            LoadBooks(),
+            LoadMembers()
+        );
+    }
+
+    private async Task LoadBorrowings()
+    {
+        try
+        {
+            var url = FilterStatus switch
+            {
+                "active" => "api/borrowings/active",
+                "overdue" => "api/borrowings/overdue",
+                _ => "api/borrowings"
+            };
+
+            borrowings = await Http.GetFromJsonAsync<List<BorrowingDto>>(url);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading borrowings: {ex.Message}");
+        }
+    }
+
+    private async Task LoadBooks()
+    {
+        try
+        {
+            availableBooks = await Http.GetFromJsonAsync<List<BookDto>>("api/books/available");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading books: {ex.Message}");
+        }
+    }
+
+    private async Task LoadMembers()
+    {
+        try
+        {
+            members = await Http.GetFromJsonAsync<List<MemberDto>>("api/members");
+            activeMembers = await Http.GetFromJsonAsync<List<MemberDto>>("api/members/active");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading members: {ex.Message}");
+        }
+    }
+
+    private void ReturnBook(BorrowingDto borrowing)
+    {
+        CurrentBorrowing = borrowing;
+        ReturnBook = new ReturnBookDto { ReturnDate = DateTime.Today };
+        ShowReturnModal = true;
+    }
+
+    private async Task CreateBorrowing()
+    {
+        try
+        {
+            var createBorrowing = new
+            {
+                NewBorrowing.BookId,
+                NewBorrowing.MemberId,
+                NewBorrowing.DueDate
+            };
+            
+            await Http.PostAsJsonAsync("api/borrowings/borrow", createBorrowing);
+            CloseModal();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error creating borrowing: {ex.Message}");
+        }
+    }
+
+    private async Task ProcessReturn()
+    {
+        try
+        {
+            await Http.PostAsJsonAsync($"api/borrowings/{CurrentBorrowing.Id}/return", ReturnBook);
+            CloseModal();
+            await LoadData();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error returning book: {ex.Message}");
+        }
+    }
+
+    private void CloseModal()
+    {
+        ShowBorrowModal = false;
+        ShowReturnModal = false;
+        NewBorrowing = new NewBorrowingDto();
+        ReturnBook = new ReturnBookDto();
+    }
+
+    private string GetStatusText(BorrowingDto borrowing)
+    {
+        if (borrowing.IsReturned)
+            return "Returned";
+        
+        if (DateTime.Today > borrowing.DueDate)
+            return "Overdue";
+        
+        return "Active";
+    }
+
+    private string GetStatusBadgeClass(BorrowingDto borrowing)
+    {
+        if (borrowing.IsReturned)
+            return "bg-secondary";
+        
+        if (DateTime.Today > borrowing.DueDate)
+            return "bg-danger";
+        
+        return "bg-success";
+    }
+
+    public class BorrowingDto
+    {
+        public Guid Id { get; set; }
+        public Guid BookId { get; set; }
+        public Guid MemberId { get; set; }
+        public DateTime BorrowDate { get; set; }
+        public DateTime DueDate { get; set; }
+        public DateTime? ReturnDate { get; set; }
+        public bool IsReturned { get; set; }
+        public decimal LateFee { get; set; }
+        public BookDto? Book { get; set; }
+        public MemberDto? Member { get; set; }
+    }
+
+    public class BookDto
+    {
+        public Guid Id { get; set; }
+        public string Title { get; set; } = "";
+        public string Author { get; set; } = "";
+    }
+
+    public class MemberDto
+    {
+        public Guid Id { get; set; }
+        public string FirstName { get; set; } = "";
+        public string LastName { get; set; } = "";
+    }
+
+    public class NewBorrowingDto
+    {
+        public Guid BookId { get; set; }
+        public Guid MemberId { get; set; }
+        public DateTime DueDate { get; set; } = DateTime.Today.AddDays(14);
+    }
+
+    public class ReturnBookDto
+    {
+        public DateTime ReturnDate { get; set; }
+    }
+}

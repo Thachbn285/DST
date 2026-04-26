@@ -1,0 +1,295 @@
+@page "/books"
+@inject HttpClient Http
+
+<PageTitle>Books - DoLibrary</PageTitle>
+
+<h1>Books Management</h1>
+
+<div class="mb-3">
+    <button class="btn btn-primary" @onclick="() => ShowAddBookModal = true">
+        <span class="oi oi-plus" aria-hidden="true"></span> Add New Book
+    </button>
+</div>
+
+<div class="row mb-3">
+    <div class="col-md-6">
+        <input type="text" class="form-control" placeholder="Search books..." @bind="SearchTerm" />
+    </div>
+    <div class="col-md-3">
+        <select class="form-control" @bind="SelectedCategory">
+            <option value="">All Categories</option>
+            <option value="Fiction">Fiction</option>
+            <option value="Non-Fiction">Non-Fiction</option>
+            <option value="Technology">Technology</option>
+            <option value="Science">Science</option>
+            <option value="History">History</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <button class="btn btn-secondary" @onclick="LoadBooks">
+            <span class="oi oi-magnifying-glass" aria-hidden="true"></span> Search
+        </button>
+    </div>
+</div>
+
+@if (books == null)
+{
+    <p><em>Loading...</em></p>
+}
+else if (!books.Any())
+{
+    <p>No books found.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Author</th>
+                <th>ISBN</th>
+                <th>Category</th>
+                <th>Total Copies</th>
+                <th>Available</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var book in books)
+            {
+                <tr>
+                    <td>@book.Title</td>
+                    <td>@book.Author</td>
+                    <td>@book.ISBN</td>
+                    <td>@book.Category</td>
+                    <td>@book.TotalCopies</td>
+                    <td>
+                        <span class="badge @(book.AvailableCopies > 0 ? "bg-success" : "bg-danger")">
+                            @book.AvailableCopies
+                        </span>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-info" @onclick="() => EditBook(book)">
+                            <span class="oi oi-pencil" aria-hidden="true"></span>
+                        </button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteBook(book)">
+                            <span class="oi oi-trash" aria-hidden="true"></span>
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<!-- Add/Edit Book Modal -->
+@if (ShowAddBookModal || ShowEditBookModal)
+{
+    <div class="modal d-block" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(ShowEditBookModal ? "Edit Book" : "Add New Book")</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="@CurrentBook" OnValidSubmit="SaveBook">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Title</label>
+                            <InputText class="form-control" @bind-Value="CurrentBook.Title" />
+                            <ValidationMessage For="@(() => CurrentBook.Title)" />
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Author</label>
+                            <InputText class="form-control" @bind-Value="CurrentBook.Author" />
+                            <ValidationMessage For="@(() => CurrentBook.Author)" />
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">ISBN</label>
+                            <InputText class="form-control" @bind-Value="CurrentBook.ISBN" />
+                            <ValidationMessage For="@(() => CurrentBook.ISBN)" />
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <InputTextArea class="form-control" @bind-Value="CurrentBook.Description" />
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Published Date</label>
+                            <InputDate class="form-control" @bind-Value="CurrentBook.PublishedDate" />
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Total Copies</label>
+                            <InputNumber class="form-control" @bind-Value="CurrentBook.TotalCopies" />
+                            <ValidationMessage For="@(() => CurrentBook.TotalCopies)" />
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Category</label>
+                            <InputSelect class="form-control" @bind-Value="CurrentBook.Category">
+                                <option value="">Select Category</option>
+                                <option value="Fiction">Fiction</option>
+                                <option value="Non-Fiction">Non-Fiction</option>
+                                <option value="Technology">Technology</option>
+                                <option value="Science">Science</option>
+                                <option value="History">History</option>
+                            </InputSelect>
+                            <ValidationMessage For="@(() => CurrentBook.Category)" />
+                        </div>
+                        
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Save</button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<BookDto>? books;
+    private BookDto CurrentBook = new();
+    private bool ShowAddBookModal = false;
+    private bool ShowEditBookModal = false;
+    private string SearchTerm = "";
+    private string SelectedCategory = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadBooks();
+    }
+
+    private async Task LoadBooks()
+    {
+        try
+        {
+            var url = "api/books";
+            var queryParams = new List<string>();
+
+            if (!string.IsNullOrEmpty(SearchTerm))
+                queryParams.Add($"searchTerm={SearchTerm}");
+
+            if (!string.IsNullOrEmpty(SelectedCategory))
+                queryParams.Add($"category={SelectedCategory}");
+
+            if (queryParams.Any())
+                url += "?" + string.Join("&", queryParams);
+
+            books = await Http.GetFromJsonAsync<List<BookDto>>(url);
+        }
+        catch (Exception ex)
+        {
+            // Handle error
+            Console.WriteLine($"Error loading books: {ex.Message}");
+        }
+    }
+
+    private void EditBook(BookDto book)
+    {
+        CurrentBook = new BookDto
+        {
+            Id = book.Id,
+            Title = book.Title,
+            Author = book.Author,
+            ISBN = book.ISBN,
+            Description = book.Description,
+            PublishedDate = book.PublishedDate,
+            TotalCopies = book.TotalCopies,
+            Category = book.Category
+        };
+        ShowEditBookModal = true;
+    }
+
+    private async Task DeleteBook(BookDto book)
+    {
+        if (await Confirm($"Are you sure you want to delete '{book.Title}'?"))
+        {
+            try
+            {
+                await Http.DeleteAsync($"api/books/{book.Id}");
+                await LoadBooks();
+            }
+            catch (Exception ex)
+            {
+                // Handle error
+                Console.WriteLine($"Error deleting book: {ex.Message}");
+            }
+        }
+    }
+
+    private async Task SaveBook()
+    {
+        try
+        {
+            if (ShowEditBookModal)
+            {
+                var updateBook = new
+                {
+                    CurrentBook.Title,
+                    CurrentBook.Author,
+                    CurrentBook.Description,
+                    CurrentBook.TotalCopies,
+                    CurrentBook.Category
+                };
+                await Http.PutAsJsonAsync($"api/books/{CurrentBook.Id}", updateBook);
+            }
+            else
+            {
+                var createBook = new
+                {
+                    CurrentBook.Title,
+                    CurrentBook.Author,
+                    CurrentBook.ISBN,
+                    CurrentBook.Description,
+                    CurrentBook.PublishedDate,
+                    CurrentBook.TotalCopies,
+                    CurrentBook.Category
+                };
+                await Http.PostAsJsonAsync("api/books", createBook);
+            }
+
+            CloseModal();
+            await LoadBooks();
+        }
+        catch (Exception ex)
+        {
+            // Handle error
+            Console.WriteLine($"Error saving book: {ex.Message}");
+        }
+    }
+
+    private void CloseModal()
+    {
+        ShowAddBookModal = false;
+        ShowEditBookModal = false;
+        CurrentBook = new BookDto();
+    }
+
+    private async Task<bool> Confirm(string message)
+    {
+        // In a real app, you'd use a proper confirmation dialog
+        return await Task.FromResult(true);
+    }
+
+    public class BookDto
+    {
+        public Guid Id { get; set; }
+        public string Title { get; set; } = "";
+        public string Author { get; set; } = "";
+        public string ISBN { get; set; } = "";
+        public string Description { get; set; } = "";
+        public DateTime PublishedDate { get; set; }
+        public int TotalCopies { get; set; }
+        public int AvailableCopies { get; set; }
+        public string Category { get; set; } = "";
+    }
+}

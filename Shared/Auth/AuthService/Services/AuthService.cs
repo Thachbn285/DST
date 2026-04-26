@@ -1,112 +1,155 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
+using AuthService.Domain.Entities;
+using AuthService.Domain.DTOs;
 
 namespace AuthService.Services;
-
-public interface IAuthService
-{
-    Task<Models.AuthResponse> LoginAsync(Models.LoginRequest request);
-    Task<Models.AuthResponse> RegisterAsync(Models.LoginRequest request, string email, string role = "User");
-    Task<Models.AuthResponse> RefreshTokenAsync(string refreshToken);
-    Task<Models.AuthResponse> LogoutAsync(int userId);
-    Task<bool> ValidateUserAsync(int userId);
-    Task<Models.UserInfo?> GetUserInfoAsync(int userId);
-    Task<Models.UserInfo?> GetUserByUsernameAsync(string username);
-    Task<bool> UsernameExistsAsync(string username);
-    Task<bool> EmailExistsAsync(string email);
-    Task<Models.AuthResponse> UpdateUserProfileAsync(int userId, Models.UpdateUserRequest request);
-    Task<Models.AuthResponse> ChangePasswordAsync(int userId, Models.ChangePasswordRequest request);
-    Task<Models.AuthResponse> PromoteUserToAdminAsync(int userId);
-    Task<Models.AuthResponse> DeleteUserAsync(int userId);
-    Task<List<Models.UserInfo>> GetAllUsersAsync();
-}
 
 public class AuthService : IAuthService
 {
     private readonly IJwtService _jwtService;
     private readonly ILogger<AuthService> _logger;
-    private readonly Dictionary<int, Models.User> _users; // In-memory storage for demo
+    private readonly Dictionary<int, User> _users; // In-memory storage for demo
+    private readonly Dictionary<string, UserSession> _sessions; // In-memory sessions
+    private readonly Dictionary<int, UserLoginHistory> _loginHistory; // In-memory login history
 
     public AuthService(IJwtService jwtService, ILogger<AuthService> logger)
     {
         _jwtService = jwtService;
         _logger = logger;
-        
+
         // Initialize with sample users
-        _users = new Dictionary<int, Models.User>
+        _users = new Dictionary<int, User>
         {
             {
                 1,
-                new Models.User
+                new User("admin", "admin@example.com", HashPassword("admin123"), "Admin", "User")
                 {
-                    Id = 1,
-                    Username = "admin",
-                    Email = "admin@example.com",
-                    PasswordHash = HashPassword("admin123"),
-                    Role = Models.UserRole.Admin,
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    Id = 1
                 }
             },
             {
                 2,
-                new Models.User
+                new User("user", "user@example.com", HashPassword("user123"), "Regular", "User")
                 {
-                    Id = 2,
-                    Username = "user",
-                    Email = "user@example.com",
-                    PasswordHash = HashPassword("user123"),
-                    Role = Models.UserRole.User,
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow
+                    Id = 2
                 }
             }
         };
+
+        _sessions = new Dictionary<string, UserSession>();
+        _loginHistory = new Dictionary<int, UserLoginHistory>();
     }
 
-    public async Task<Models.AuthResponse> LoginAsync(Models.LoginRequest request)
+    public async Task<AuthResult> LoginAsync(LoginRequest request)
     {
         try
         {
-            _logger.LogInformation($"Login attempt for user: {request.Username}");
+            _logger.LogInformation($"Login attempt for user: {request.UsernameOrEmail}");
 
-            var user = _users.Values.FirstOrDefault(u => u.Username == request.Username);
+            var user = _users.Values.FirstOrDefault(u =>
+                u.Username.Equals(request.UsernameOrEmail, StringComparison.OrdinalIgnoreCase) ||
+                u.Email.Equals(request.UsernameOrEmail, StringComparison.OrdinalIgnoreCase));
+
             if (user == null || !VerifyPassword(request.Password, user.PasswordHash))
             {
-                _logger.LogWarning($"Login failed for user: {request.Username}");
-                return new Models.AuthResponse
+                await RecordLoginAttemptAsync(new LoginAttemptRequest
+                {
+                    UsernameOrEmail = request.UsernameOrEmail,
+                    IpAddress = request.IpAddress,
+                    UserAgent = request.UserAgent,
+                    Status = LoginStatus.Failed,
+                    FailureReason = "Invalid credentials"
+                });
+
+                _logger.LogWarning($"Login failed for user: {request.UsernameOrEmail}");
+                return new AuthResult
                 {
                     Success = false,
                     Message = "Invalid username or password"
                 };
             }
 
-            if (!user.IsActive)
+            if (!user.CanLogin())
             {
-                _logger.LogWarning($"Login attempted for inactive user: {request.Username}");
-                return new Models.AuthResponse
+                var status = user.IsLockedOut() ? LoginStatus.LockedOut : LoginStatus.AccountDisabled;
+                await RecordLoginAttemptAsync(new LoginAttemptRequest
+                {
+                    UsernameOrEmail = request.UsernameOrEmail,
+                    IpAddress = request.IpAddress,
+                    UserAgent = request.UserAgent,
+                    Status = status,
+                    FailureReason = user.IsLockedOut() ? "Account locked out" : "Account disabled",
+                    UserId = user.Id
+                });
+
+                _logger.LogWarning($"Login attempted for inactive/locked user: {request.UsernameOrEmail}");
+                return new AuthResult
                 {
                     Success = false,
-                    Message = "User account is inactive"
+                    Message = user.IsLockedOut() ? "Account is locked out" : "User account is inactive"
+                };
+            }
+
+            // Handle Two Factor Authentication
+            if (user.TwoFactorEnabled && string.IsNullOrEmpty(request.TwoFactorCode))
+            {
+                return new AuthResult
+                {
+                    Success = false,
+                    Message = "Two-factor authentication required",
+                    RequiresTwoFactor = true,
+                    TwoFactorSecret = user.TwoFactorSecret
+                };
+            }
+
+            if (user.TwoFactorEnabled && !ValidateTwoFactorAsync(user.Id, request.TwoFactorCode).Result)
+            {
+                await RecordLoginAttemptAsync(new LoginAttemptRequest
+                {
+                    UsernameOrEmail = request.UsernameOrEmail,
+                    IpAddress = request.IpAddress,
+                    UserAgent = request.UserAgent,
+                    Status = LoginStatus.Failed,
+                    FailureReason = "Invalid two-factor code",
+                    UserId = user.Id
+                });
+
+                return new AuthResult
+                {
+                    Success = false,
+                    Message = "Invalid two-factor authentication code"
                 };
             }
 
             var (accessToken, refreshToken) = _jwtService.GenerateTokenPair(user);
-            user.RefreshToken = refreshToken;
-            user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(7);
-            user.LastLogin = DateTime.UtcNow;
+            user.UpdateRefreshToken(refreshToken, DateTime.UtcNow.AddDays(7));
+            user.UpdateLastLogin();
 
-            _logger.LogInformation($"Login successful for user: {request.Username}");
+            // Create session
+            var session = CreateSessionAsync(user.Id, request.IpAddress, request.UserAgent).Result;
 
-            return new Models.AuthResponse
+            // Record successful login
+            await RecordLoginAttemptAsync(new LoginAttemptRequest
+            {
+                UsernameOrEmail = request.UsernameOrEmail,
+                IpAddress = request.IpAddress,
+                UserAgent = request.UserAgent,
+                Status = LoginStatus.Success,
+                UserId = user.Id
+            });
+
+            _logger.LogInformation($"Login successful for user: {request.UsernameOrEmail}");
+
+            return new AuthResult
             {
                 Success = true,
                 Message = "Login successful",
-                Token = new Models.TokenResponse
-                {
-                    AccessToken = accessToken,
-                    RefreshToken = refreshToken,
-                    ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+                AccessToken = accessToken,
+                RefreshToken = refreshToken,
+                ExpiresAt = DateTime.UtcNow.AddHours(1),
+                User = MapToUserDTO(user),
+                RequiresTwoFactor = false
                     ExpiresIn = 15 * 60
                 },
                 User = MapToUserInfo(user)

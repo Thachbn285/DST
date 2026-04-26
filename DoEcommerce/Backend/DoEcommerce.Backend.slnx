@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="DoEcommerce.API/DoEcommerce.API.csproj" />
+  <Project Path="DoEcommerce.Application/DoEcommerce.Application.csproj" />
+  <Project Path="DoEcommerce.Domain/DoEcommerce.Domain.csproj" />
+  <Project Path="DoEcommerce.Infrastructure/DoEcommerce.Infrastructure.csproj" />
+</Solution>

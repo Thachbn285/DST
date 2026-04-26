@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  # SQL Server Database
+  dolibrary-db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: dolibrary-db
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=StrongPassword123!
+      - MSSQL_PID=Express
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+    networks:
+      - dolibrary-network
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P StrongPassword123! -Q 'SELECT 1'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Backend API
+  dolibrary-api:
+    build:
+      context: ./Backend/DoLibrary.API
+      dockerfile: Dockerfile
+    container_name: dolibrary-api
+    ports:
+      - "5001:80"
+      - "5002:443"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:80;https://+:443
+      - ConnectionStrings__DefaultConnection=Server=dolibrary-db,1433;Database=DST_DoLibrary;User Id=sa;Password=StrongPassword123!;TrustServerCertificate=true;MultipleActiveResultSets=true
+    volumes:
+      - ./Backend/DoLibrary.API/appsettings.json:/app/appsettings.json:ro
+      - ./Backend/DoLibrary.API/appsettings.Development.json:/app/appsettings.Development.json:ro
+    depends_on:
+      dolibrary-db:
+        condition: service_healthy
+    networks:
+      - dolibrary-network
+
+  # Frontend Blazor WebAssembly
+  dolibrary-frontend:
+    build:
+      context: ./Frontend/DoLibrary.Client
+      dockerfile: Dockerfile
+    container_name: dolibrary-frontend
+    ports:
+      - "5003:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+    depends_on:
+      - dolibrary-api
+    networks:
+      - dolibrary-network
+
+volumes:
+  mssql_data:
+    driver: local
+
+networks:
+  dolibrary-network:
+    driver: bridge

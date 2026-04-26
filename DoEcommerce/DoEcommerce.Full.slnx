@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/Backend/">
+    <Project Path="Backend/DoEcommerce.API/DoEcommerce.API.csproj" />
+    <Project Path="Backend/DoEcommerce.Application/DoEcommerce.Application.csproj" />
+    <Project Path="Backend/DoEcommerce.Domain/DoEcommerce.Domain.csproj" />
+    <Project Path="Backend/DoEcommerce.Infrastructure/DoEcommerce.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Frontend/">
+    <Project Path="Frontend/DoEcommerce.Client/DoEcommerce.Client.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,210 @@
+@page "/checkout"
+@using DoEcommerce.Client.Services
+@using DoEcommerce.Client.Models
+@inject ICartService CartService
+@inject IOrderService OrderService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Checkout</PageTitle>
+
+<div class="container mt-4">
+    <h2>Checkout</h2>
+
+    @if (loading)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (cart?.Items?.Any() == true)
+    {
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Shipping Information</h5>
+                    </div>
+                    <div class="card-body">
+                        <EditForm Model="@checkoutModel" OnValidSubmit="@PlaceOrder">
+                            <DataAnnotationsValidator />
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">First Name</label>
+                                    <InputText class="form-control" @bind-Value="checkoutModel.FirstName" />
+                                    <ValidationMessage For="@(() => checkoutModel.FirstName)" />
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Last Name</label>
+                                    <InputText class="form-control" @bind-Value="checkoutModel.LastName" />
+                                    <ValidationMessage For="@(() => checkoutModel.LastName)" />
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Email</label>
+                                <InputText class="form-control" @bind-Value="checkoutModel.Email" />
+                                <ValidationMessage For="@(() => checkoutModel.Email)" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Phone</label>
+                                <InputText class="form-control" @bind-Value="checkoutModel.Phone" />
+                                <ValidationMessage For="@(() => checkoutModel.Phone)" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Shipping Address</label>
+                                <InputTextArea class="form-control" @bind-Value="checkoutModel.ShippingAddress" rows="3" />
+                                <ValidationMessage For="@(() => checkoutModel.ShippingAddress)" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Payment Method</label>
+                                <InputSelect class="form-control" @bind-Value="checkoutModel.PaymentMethod">
+                                    <option value="">Select Payment Method</option>
+                                    <option value="Credit Card">Credit Card</option>
+                                    <option value="Debit Card">Debit Card</option>
+                                    <option value="PayPal">PayPal</option>
+                                    <option value="Cash on Delivery">Cash on Delivery</option>
+                                </InputSelect>
+                                <ValidationMessage For="@(() => checkoutModel.PaymentMethod)" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Order Notes (Optional)</label>
+                                <InputTextArea class="form-control" @bind-Value="checkoutModel.Notes" rows="3" />
+                            </div>
+                            <button type="submit" class="btn btn-primary" disabled="@placingOrder">
+                                @(placingOrder ? "Placing Order..." : "Place Order")
+                            </button>
+                        </EditForm>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Order Summary</h5>
+                    </div>
+                    <div class="card-body">
+                        @foreach (var item in cart.Items)
+                        {
+                            <div class="d-flex justify-content-between mb-2">
+                                <div>
+                                    <strong>@item.Product?.Name</strong><br />
+                                    <small class="text-muted">Qty: @item.Quantity</small>
+                                </div>
+                                <span>$@item.TotalPrice.ToString("F2")</span>
+                            </div>
+                        }
+                        <hr />
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Subtotal:</span>
+                            <span>$@cart.TotalAmount.ToString("F2")</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Shipping:</span>
+                            <span>$10.00</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Tax:</span>
+                            <span>$@(cart.TotalAmount * 0.1m).ToString("F2")</span>
+                        </div>
+                        <hr />
+                        <div class="d-flex justify-content-between">
+                            <strong>Total:</strong>
+                            <strong>$@(cart.TotalAmount + 10m + cart.TotalAmount * 0.1m).ToString("F2")</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="text-center py-5">
+            <i class="bi bi-cart-x display-1 text-muted"></i>
+            <h3 class="mt-3">Your cart is empty</h3>
+            <p class="text-muted">Add some products to get started!</p>
+            <button class="btn btn-primary" @onclick="() => NavigationManager.NavigateTo("/products")">
+                Continue Shopping
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    private ShoppingCart cart = new();
+    private CheckoutModel checkoutModel = new();
+    private bool loading = true;
+    private bool placingOrder = false;
+
+    public class CheckoutModel
+    {
+        [Required(ErrorMessage = "First name is required")]
+        public string FirstName { get; set; } = "";
+
+        [Required(ErrorMessage = "Last name is required")]
+        public string LastName { get; set; } = "";
+
+        [Required(ErrorMessage = "Email is required")]
+        [EmailAddress(ErrorMessage = "Invalid email address")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Phone number is required")]
+        public string Phone { get; set; } = "";
+
+        [Required(ErrorMessage = "Shipping address is required")]
+        public string ShippingAddress { get; set; } = "";
+
+        [Required(ErrorMessage = "Payment method is required")]
+        public string PaymentMethod { get; set; } = "";
+
+        public string Notes { get; set; } = "";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCart();
+    }
+
+    private async Task LoadCart()
+    {
+        loading = true;
+        try
+        {
+            cart = await CartService.GetCartAsync(1); // TODO: Get actual user ID
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task PlaceOrder()
+    {
+        placingOrder = true;
+        try
+        {
+            var createOrderCommand = new CreateOrderCommand
+            {
+                UserId = 1, // TODO: Get actual user ID
+                ShippingAddress = checkoutModel.ShippingAddress,
+                PaymentMethod = checkoutModel.PaymentMethod
+            };
+
+            var orderId = await OrderService.CreateOrderAsync(createOrderCommand);
+            
+            // Clear cart after successful order
+            await CartService.ClearCartAsync(1);
+            
+            NavigationManager.NavigateTo($"/order-confirmation/{orderId}");
+        }
+        catch (Exception ex)
+        {
+            // TODO: Show error message
+            Console.WriteLine($"Error placing order: {ex.Message}");
+        }
+        finally
+        {
+            placingOrder = false;
+        }
+    }
+}

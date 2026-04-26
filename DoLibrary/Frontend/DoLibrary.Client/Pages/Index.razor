@@ -1,0 +1,110 @@
+@page "/"
+
+<PageTitle>DoLibrary - Library Management System</PageTitle>
+
+<div class="container">
+    <div class="row">
+        <div class="col-md-12">
+            <h1 class="display-4">Welcome to DoLibrary</h1>
+            <p class="lead">A comprehensive library management system built with Blazor and .NET</p>
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <span class="oi oi-book" aria-hidden="true"></span> Books
+                    </h5>
+                    <p class="card-text">Manage your library's book collection, add new books, and track availability.</p>
+                    <a href="books" class="btn btn-primary">Manage Books</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <span class="oi oi-person" aria-hidden="true"></span> Members
+                    </h5>
+                    <p class="card-text">Manage library members, track membership status, and contact information.</p>
+                    <a href="members" class="btn btn-primary">Manage Members</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <span class="oi oi-transfer" aria-hidden="true"></span> Borrowings
+                    </h5>
+                    <p class="card-text">Track book borrowings, returns, and manage overdue items.</p>
+                    <a href="borrowings" class="btn btn-primary">Manage Borrowings</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-5">
+        <div class="col-md-12">
+            <h3>Quick Statistics</h3>
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <h2 class="text-primary" id="totalBooks">-</h2>
+                            <p class="card-text">Total Books</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <h2 class="text-success" id="availableBooks">-</h2>
+                            <p class="card-text">Available Books</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <h2 class="text-info" id="totalMembers">-</h2>
+                            <p class="card-text">Total Members</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card text-center">
+                        <div class="card-body">
+                            <h2 class="text-warning" id="activeBorrowings">-</h2>
+                            <p class="card-text">Active Borrowings</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        // TODO: Load statistics from API
+        await LoadStatistics();
+    }
+
+    private async Task LoadStatistics()
+    {
+        try
+        {
+            // This would typically call the API to get real statistics
+            // For now, we'll use placeholder values
+            await Task.Delay(1000); // Simulate API call
+        }
+        catch (Exception ex)
+        {
+            // Handle error
+        }
+    }
+}
