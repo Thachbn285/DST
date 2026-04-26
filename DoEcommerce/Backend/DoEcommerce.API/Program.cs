@@ -54,20 +54,28 @@ builder.Services.AddScoped<ICouponRepository, EfCouponRepository>();
 builder.Services.AddScoped<ISearchRepository, EfSearchRepository>();
 
 // Register MediatR
-builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DoEcommerce.Application.Handlers.ProductCommandHandlers).Assembly));
+builder.Services.AddMediatR(cfg =>
+    cfg.RegisterServicesFromAssembly(typeof(DoEcommerce.Application.Handlers.ProductCommandHandlers).Assembly));
 
 // Register domain services
 builder.Services.AddScoped<IProductService, ProductService>();
 
 // Register Shared Auth services
-builder.Services.AddScoped<IJwtService, JwtService>();
-builder.Services.AddScoped<Shared.Auth.Domain.Interfaces.IUserRepository, Shared.Auth.Infrastructure.Repositories.EfUserRepository>();
-builder.Services.AddScoped<Shared.Auth.Domain.Interfaces.IRoleRepository, Shared.Auth.Infrastructure.Repositories.EfRoleRepository>();
-builder.Services.AddScoped<Shared.Auth.Domain.Interfaces.IPermissionRepository, Shared.Auth.Infrastructure.Repositories.EfPermissionRepository>();
-builder.Services.AddScoped<IAuthService, Shared.Auth.Services.AuthService>();
+builder.Services.AddScoped<Shared.Auth.Services.IJwtService, Shared.Auth.Services.JwtService>();
+builder.Services
+    .AddScoped<Shared.Auth.Domain.Interfaces.IUserRepository,
+        Shared.Auth.Infrastructure.Repositories.EfUserRepository>();
+builder.Services
+    .AddScoped<Shared.Auth.Domain.Interfaces.IRoleRepository,
+        Shared.Auth.Infrastructure.Repositories.EfRoleRepository>();
+builder.Services
+    .AddScoped<Shared.Auth.Domain.Interfaces.IPermissionRepository,
+        Shared.Auth.Infrastructure.Repositories.EfPermissionRepository>();
+builder.Services.AddScoped<Shared.Auth.Services.IAuthService, Shared.Auth.Services.AuthService>();
 
 // Keep local password hasher for compatibility
-builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+builder.Services
+    .AddScoped<IPasswordHasher<DoEcommerce.Domain.Entities.User>, PasswordHasher<DoEcommerce.Domain.Entities.User>>();
 
 // Register Redis services
 builder.Services.AddSingleton<IConnectionMultiplexer>(provider =>
@@ -92,24 +100,24 @@ var issuer = jwtSettings["Issuer"] ?? "DoEcommerceAPI";
 var audience = jwtSettings["Audience"] ?? "DoEcommerceClient";
 
 builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(options =>
-{
-    options.TokenValidationParameters = new TokenValidationParameters
     {
-        ValidateIssuer = true,
-        ValidIssuer = issuer,
-        ValidateAudience = true,
-        ValidAudience = audience,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
-        ClockSkew = TimeSpan.Zero
-    };
-});
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = issuer,
+            ValidateAudience = true,
+            ValidAudience = audience,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)),
+            ClockSkew = TimeSpan.Zero
+        };
+    });
 
 // Register messaging services
 builder.Services.AddSingleton<IRabbitMqPublisher, RabbitMqPublisher>();
@@ -126,8 +134,8 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowAll", policy =>
     {
         policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
+            .AllowAnyMethod()
+            .AllowAnyHeader();
     });
 });
 
@@ -149,10 +157,11 @@ app.UseMiddleware<RateLimitingMiddleware>();
 app.UseMiddleware<CsrfMiddleware>();
 
 // Use Shared Auth middleware
-app.UseMiddleware<JwtMiddleware>();
-app.UseMiddleware<JwtValidationMiddleware>();
-app.UseMiddleware<AuthorizationMiddleware>();
-app.UseMiddleware<PermissionBasedAuthorizationMiddleware>();
+app.UseMiddleware<DoEcommerce.API.Middleware.JwtMiddleware>();
+app.UseMiddleware<Shared.Auth.Middleware.JwtMiddleware>();
+app.UseMiddleware<DoEcommerce.API.Middleware.JwtValidationMiddleware>();
+app.UseMiddleware<Shared.Auth.Middleware.AuthorizationMiddleware>();
+app.UseMiddleware<Shared.Auth.Middleware.PermissionBasedAuthorizationMiddleware>();
 
 // Use authentication middleware
 app.UseAuthentication();

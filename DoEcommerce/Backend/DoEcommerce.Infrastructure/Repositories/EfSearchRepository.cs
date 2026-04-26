@@ -1,3 +1,4 @@
+using DoEcommerce.Domain.Entities;
 using DoEcommerce.Domain.Interfaces;
 using DoEcommerce.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
