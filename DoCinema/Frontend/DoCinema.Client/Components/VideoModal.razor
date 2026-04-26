@@ -1,0 +1,53 @@
+﻿@namespace DoCinema.Client.Components
+@using DoCinema.Client.Models
+@implements IAsyncDisposable
+
+@if (IsOpen)
+{
+    <div class="video-modal" @onclick="OnBackdropClick">
+        <div class="video-container" @onclick:stopPropagation="true">
+            <button class="close-btn" @onclick="Close" aria-label="Close">✕</button>
+            <div class="player-wrapper">
+                <video controls autoplay class="video-player" @ref="videoElement">
+                    <source src="@Movie?.VideoUrl" type="video/mp4" />
+                    Trình duyệt của bạn không hỗ trợ video.
+                </video>
+            </div>
+            <div class="player-info">
+                <h2>@Movie?.Title</h2>
+                <p>@Movie?.Description</p>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    [Parameter]
+    public Movie? Movie { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private ElementReference videoElement;
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task OnBackdropClick()
+    {
+        await Close();
+    }
+
+    async ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        // Cleanup
+        GC.SuppressFinalize(this);
+        await ValueTask.CompletedTask;
+    }
+}
+

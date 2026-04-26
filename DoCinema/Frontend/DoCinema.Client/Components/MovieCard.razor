@@ -1,0 +1,41 @@
+﻿@namespace DoCinema.Client.Components
+@using DoCinema.Client.Models
+@implements IDisposable
+
+<div class="movie-card">
+    <div class="movie-poster">
+        <img src="@Movie.PosterUrl" alt="@Movie.Title" loading="lazy" />
+        <button class="watch-btn" @onclick="OnWatchClick" aria-label="Watch @Movie.Title">
+            ▶ Xem Phim
+        </button>
+    </div>
+    <div class="movie-info">
+        <h3>@Movie.Title</h3>
+        <p class="year">@Movie.Year</p>
+        <p class="description">@Movie.Description</p>
+        <div class="movie-meta">
+            <span class="rating">⭐ @Movie.Rating</span>
+            <span class="duration">⏱️ @Movie.Duration</span>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public Movie Movie { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback<Movie> OnPlay { get; set; }
+
+    private async Task OnWatchClick()
+    {
+        await OnPlay.InvokeAsync(Movie);
+    }
+
+
+    void IDisposable.Dispose()
+    {
+        // Cleanup if needed
+    }
+}
+

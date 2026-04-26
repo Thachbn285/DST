@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="DoCinema.API/DoCinema.API.csproj" />
+  <Project Path="DoCinema.Application/DoCinema.Application.csproj" />
+  <Project Path="DoCinema.Domain/DoCinema.Domain.csproj" />
+  <Project Path="DoCinema.Infrastructure/DoCinema.Infrastructure.csproj" />
+</Solution>

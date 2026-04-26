@@ -1,0 +1,136 @@
+﻿@page "/"
+@using DoCinema.Client.Models
+@rendermode InteractiveServer
+
+<PageTitle>DoCinema - Xem Phim Online</PageTitle>
+
+<div class="home-container">
+    <header class="movies-header">
+        <h1>🎬 DoCinema - Xem Phim Online</h1>
+        <p>Thư viện phim đa dạng - Xem phim mọi lúc, mọi nơi</p>
+    </header>
+
+    <div class="movies-grid">
+        @foreach (var movie in movies)
+        {
+            <MovieCard Movie="movie" OnPlay="PlayMovie" />
+        }
+    </div>
+</div>
+
+<!-- Video Modal Player -->
+<VideoModal IsOpen="isPlayerOpen" Movie="currentMovie" OnClose="ClosePlayer" />
+
+@code {
+    private List<Movie> movies = new();
+    private bool isPlayerOpen = false;
+    private Movie? currentMovie = null;
+
+    protected override void OnInitialized()
+    {
+        // Dữ liệu mẫu
+        movies = new List<Movie>
+        {
+            new Movie
+            {
+                Id = 1,
+                Title = "Avengers: Endgame",
+                Description = "Sau khi thất bại trước Thanos, các Avengers phải tìm cách để hồi sinh những người đã biến mất và thực hiện cuộc chiến cuối cùng.",
+                Year = 2019,
+                Rating = 8.4m,
+                Duration = "180 phút",
+                PosterUrl = "https://via.placeholder.com/300x450/1a1a2e/00d4ff?text=Avengers",
+                VideoUrl = "https://www.w3schools.com/html/mov_bbb.mp4"
+            },
+            new Movie
+            {
+                Id = 2,
+                Title = "The Shawshank Redemption",
+                Description = "Hai tù nhân trở nên bạn thân thiết trong khi phải chịu đựng thời gian phạt tại nhà tù Shawshank.",
+                Year = 1994,
+                Rating = 9.3m,
+                Duration = "142 phút",
+                PosterUrl = "https://via.placeholder.com/300x450/16213e/0f3460?text=Shawshank",
+                VideoUrl = "https://www.w3schools.com/html/mov_bbb.mp4"
+            },
+            new Movie
+            {
+                Id = 3,
+                Title = "The Dark Knight",
+                Description = "Khi mối đe dọa được gọi là Joker xuất hiện ở Gotham, Batman phải chấp nhận thử thách lớn nhất.",
+                Year = 2008,
+                Rating = 9.0m,
+                Duration = "152 phút",
+                PosterUrl = "https://via.placeholder.com/300x450/0f3460/e94560?text=DarkKnight",
+                VideoUrl = "https://www.w3schools.com/html/mov_bbb.mp4"
+            },
+            new Movie
+            {
+                Id = 4,
+                Title = "Inception",
+                Description = "Một kẻ trộm có khả năng xâm nhập vào giấc mơ của mọi người được giao một nhiệm vụ không thể hoàn thành.",
+                Year = 2010,
+                Rating = 8.8m,
+                Duration = "148 phút",
+                PosterUrl = "https://via.placeholder.com/300x450/1a1a2e/e74c3c?text=Inception",
+                VideoUrl = "https://www.w3schools.com/html/mov_bbb.mp4"
+            },
+            new Movie
+            {
+                Id = 5,
+                Title = "Pulp Fiction",
+                Description = "Cuộc sống của các kẻ xấu xa, những waitress, kẻ cờ bạc và giáng sinh của một tay trong Los Angeles bị xoay vòng.",
+                Year = 1994,
+                Rating = 8.9m,
+                Duration = "154 phút",
+                PosterUrl = "https://via.placeholder.com/300x450/2c3e50/f39c12?text=PulpFiction",
+                VideoUrl = "https://www.w3schools.com/html/mov_bbb.mp4"
+            },
+            new Movie
+            {
+                Id = 6,
+                Title = "Forrest Gump",
+                Description = "Cuộc đời kỳ lạ của một người đàn ông tỏ ra có ảnh hưởng lớn đến những sự kiện lịch sử của Mỹ.",
+                Year = 1994,
+                Rating = 8.8m,
+                Duration = "142 phút",
+                PosterUrl = "https://via.placeholder.com/300x450/27ae60/16a085?text=ForrestGump",
+                VideoUrl = "https://www.w3schools.com/html/mov_bbb.mp4"
+            },
+            new Movie
+            {
+                Id = 7,
+                Title = "The Matrix",
+                Description = "Một lập trình viên bị bắt giữ phát hiện ra rằng thực tế của anh ta là một mô phỏng được tạo ra bởi máy.",
+                Year = 1999,
+                Rating = 8.7m,
+                Duration = "136 phút",
+                PosterUrl = "https://via.placeholder.com/300x450/2ecc71/27ae60?text=TheMatrix",
+                VideoUrl = "https://www.w3schools.com/html/mov_bbb.mp4"
+            },
+            new Movie
+            {
+                Id = 8,
+                Title = "Interstellar",
+                Description = "Một nhóm nhà du hành vũ trụ phải đi qua lỗ sâu gần Saturn để cứu nhân loại từ sự tuyệt chủng.",
+                Year = 2014,
+                Rating = 8.6m,
+                Duration = "169 phút",
+                PosterUrl = "https://via.placeholder.com/300x450/3498db/2980b9?text=Interstellar",
+                VideoUrl = "https://www.w3schools.com/html/mov_bbb.mp4"
+            }
+        };
+    }
+
+    private void PlayMovie(Movie movie)
+    {
+        currentMovie = movie;
+        isPlayerOpen = true;
+    }
+
+    private void ClosePlayer()
+    {
+        isPlayerOpen = false;
+        currentMovie = null;
+    }
+}
